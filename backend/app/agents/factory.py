@@ -4,8 +4,9 @@ Follows Factory Pattern and Dependency Injection.
 """
 
 from app.agents.interfaces.agent_interfaces import IIntentClassifier, IParameterExtractor
-from app.agents.classifiers.gemini_classifier import GeminiIntentClassifier
-from app.agents.extractors.gemini_extractor import GeminiParameterExtractor
+from app.agents.classifiers.enhanced_hr_classifier import EnhancedHRClassifier
+from app.agents.extractors.enhanced_parameter_extractor import EnhancedParameterExtractor
+from app.workflows.enhanced_hr_agent import EnhancedHRAgent
 
 class AgentFactory:
     """
@@ -16,9 +17,24 @@ class AgentFactory:
     @staticmethod
     def create_intent_classifier() -> IIntentClassifier:
         """Create an intent classifier instance"""
-        return GeminiIntentClassifier()
+        return EnhancedHRClassifier()
     
     @staticmethod
     def create_parameter_extractor() -> IParameterExtractor:
         """Create a parameter extractor instance"""
-        return GeminiParameterExtractor()
+        return EnhancedParameterExtractor()
+    
+    @staticmethod
+    def create_enhanced_hr_agent() -> "EnhancedHRAgent":
+        """Create enhanced HR agent with full workflow"""
+        return EnhancedHRAgent()
+    
+    @staticmethod
+    def create_enhanced_intent_classifier() -> "EnhancedHRClassifier":
+        """Create enhanced intent classifier"""
+        return EnhancedHRClassifier()
+    
+    @staticmethod
+    def create_enhanced_parameter_extractor() -> "EnhancedParameterExtractor":
+        """Create enhanced parameter extractor"""
+        return EnhancedParameterExtractor()

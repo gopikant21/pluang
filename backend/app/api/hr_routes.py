@@ -9,7 +9,8 @@ import json
 
 from app.models.schemas import ChatMessage, AgentResponse, LeaveBalance
 from app.models.database import SessionLocal, ConversationLog, IntentLog
-from app.workflows.hr_agent import HRAgentWorkflow
+from app.workflows.enhanced_hr_agent import EnhancedHRAgent
+from app.agents.factory import AgentFactory
 from app.exceptions.custom_exceptions import HRBuddyError
 from app.utils.helpers import logger
 
@@ -24,25 +25,25 @@ def get_db():
     finally:
         db.close()
 
-# Dependency to get HR agent workflow (singleton pattern)
-_hr_agent_instance = None
+# Dependency to get enhanced HR agent (singleton pattern)
+_enhanced_hr_agent_instance = None
 
-def get_hr_agent() -> HRAgentWorkflow:
-    """Get HR agent instance (singleton)"""
-    global _hr_agent_instance
-    if _hr_agent_instance is None:
-        _hr_agent_instance = HRAgentWorkflow()
-    return _hr_agent_instance
+def get_enhanced_hr_agent() -> EnhancedHRAgent:
+    """Get enhanced HR agent instance (singleton)"""
+    global _enhanced_hr_agent_instance
+    if _enhanced_hr_agent_instance is None:
+        _enhanced_hr_agent_instance = AgentFactory.create_enhanced_hr_agent()
+    return _enhanced_hr_agent_instance
 
 @router.post("/chat", response_model=AgentResponse)
 async def chat_with_hr_agent(
     message: ChatMessage, 
     db: Session = Depends(get_db),
-    hr_agent: HRAgentWorkflow = Depends(get_hr_agent)
+    hr_agent: EnhancedHRAgent = Depends(get_enhanced_hr_agent)
 ) -> AgentResponse:
     """
-    Main chat endpoint for HR interactions.
-    Handles intent classification, parameter extraction, and response generation.
+    Enhanced chat endpoint for HR interactions.
+    Handles message classification, RAG for info queries, and action execution.
     """
     
     if not message.message.strip():
@@ -51,8 +52,11 @@ async def chat_with_hr_agent(
     try:
         logger.info(f"Processing chat message from user: {message.user_id}")
         
-        # Process message through agent workflow
-        response = hr_agent.process_message(message.message)
+        # Process message through enhanced agent workflow
+        response = hr_agent.process_message(
+            message.message, 
+            user_id=message.user_id or "anonymous"
+        )
         
         # Determine success status
         success_status = "success" if response.intent != "error" and response.confidence > 0.3 else "failed"
@@ -86,6 +90,34 @@ async def chat_with_hr_agent(
     except Exception as e:
         logger.error(f"Unexpected error processing message: {str(e)}")
         raise HTTPException(status_code=500, detail="Internal server error occurred")
+
+@router.post("/reset-conversation")
+async def reset_conversation(
+    user_id: str = "anonymous",
+    session_id: str = "default",
+    hr_agent: EnhancedHRAgent = Depends(get_enhanced_hr_agent)
+):
+    """Reset conversation state for a user"""
+    try:
+        hr_agent.reset_conversation(user_id, session_id)
+        return {"message": "Conversation reset successfully"}
+    except Exception as e:
+        logger.error(f"Failed to reset conversation: {e}")
+        raise HTTPException(status_code=500, detail="Failed to reset conversation")
+
+@router.get("/conversation-status")
+async def get_conversation_status(
+    user_id: str = "anonymous",
+    session_id: str = "default", 
+    hr_agent: EnhancedHRAgent = Depends(get_enhanced_hr_agent)
+):
+    """Get current conversation status"""
+    try:
+        status = hr_agent.get_conversation_status(user_id, session_id)
+        return status
+    except Exception as e:
+        logger.error(f"Failed to get conversation status: {e}")
+        raise HTTPException(status_code=500, detail="Failed to get conversation status")
 
 @router.get("/leave-balance", response_model=LeaveBalance)
 async def get_leave_balance(user_id: str = "anonymous"):
